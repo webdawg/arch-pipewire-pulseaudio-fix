@@ -86,6 +86,71 @@ The full writeup — including the exact commands used to diagnose this on a
 live system, the dependency-conflict error pacman throws, and the stale
 socket issue you can hit after removal — is in **[`spec.md`](./spec.md)**.
 
+## Why did everyone switch to PipeWire?
+
+PipeWire didn't just patch PulseAudio — it replaced **two** separate
+subsystems at once: PulseAudio (consumer audio) and JACK (low-latency
+pro-audio routing), plus it took on video/screen-capture routing that
+neither of them ever handled. That's the main reason distros moved to it
+as the default.
+
+- **One server instead of two.** Before PipeWire, a musician or streamer
+  who needed low-latency routing had to run JACK *alongside* PulseAudio and
+  bridge the two (`pulseaudio-module-jack`, `pajackconnect`, etc.) — fragile
+  and a common source of exactly this kind of "two servers, one sound card"
+  conflict. PipeWire's graph-based routing (architecturally borrowed from
+  JACK) gives everyone real-time-capable audio by default, so JACK apps
+  (Ardour, Bitwig, Reaper) and consumer apps (Firefox, Spotify, Discord)
+  can share one graph with no bridging.
+
+- **Video and screen capture too.** PipeWire is also the thing that makes
+  screen sharing / window capture work correctly on Wayland (via
+  `xdg-desktop-portal`). PulseAudio never touched video at all, so on
+  Wayland desktops PipeWire effectively became mandatory infrastructure,
+  not just an audio choice.
+
+- **Built for the Flatpak/sandboxing era.** PipeWire was designed around
+  portal-based permission prompts — a sandboxed Flatpak app has to be
+  granted access to a mic, camera, or screen rather than opening the
+  device node directly. PulseAudio's model predates sandboxing entirely and
+  has no equivalent.
+
+- **Drop-in compatibility shims.** Rather than requiring every app to be
+  rewritten, PipeWire ships `pipewire-pulse`, `pipewire-jack`, and
+  `pipewire-alsa` — libraries that impersonate PulseAudio's, JACK's, and
+  ALSA's APIs respectively. Existing apps keep working unmodified against
+  whichever API they already spoke. **`pipewire-pulse` is exactly the
+  package missing in the bug this repo documents** — without it, PipeWire
+  has no Pulse-compatible socket to offer, so a leftover real `pulseaudio`
+  daemon fills the gap and conflicts with it.
+
+- **More reliable Bluetooth.** PipeWire's Bluetooth handling (via
+  WirePlumber + `libspa-bluez5`) generally does better codec negotiation
+  (aptX, aptX HD, LDAC, AAC) and profile switching (A2DP ↔ HSP/HFP) than
+  PulseAudio's Bluetooth module, which was a frequent pain point
+  (mono-only mic profiles randomly sticking, slow reconnects).
+
+- **PulseAudio's development had slowed.** By the time PipeWire matured,
+  PulseAudio saw far less active development. PipeWire, backed largely by
+  Wim Taymans (also the author of GStreamer) and Red Hat, became the
+  actively maintained path forward, which is why Fedora led the switch
+  (default since Fedora 34), followed by Arch, Ubuntu (22.04+), and most
+  other major distros.
+
+| | PulseAudio | JACK | PipeWire |
+|---|---|---|---|
+| Consumer audio (desktop apps) | ✅ | ❌ | ✅ |
+| Low-latency / pro-audio routing | ❌ | ✅ | ✅ |
+| Video / screen-capture routing | ❌ | ❌ | ✅ |
+| Sandboxed app permissions (Flatpak portals) | ❌ | ❌ | ✅ |
+| Drop-in API compat with the others | — | — | ✅ (via shims) |
+| Active upstream development | Slowed | Niche/stable | Active |
+
+The irony of this repo: the exact mechanism that makes PipeWire compatible
+with everything (the `pipewire-pulse` shim) is also the thing you can end
+up *missing* mid-migration, which produces the two-servers-one-soundcard
+conflict documented above.
+
 ## License
 
 [AGPL-3.0](./LICENSE)
