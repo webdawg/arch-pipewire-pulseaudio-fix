@@ -1,5 +1,11 @@
 # Arch Linux: PipeWire and PulseAudio Fighting Over Your Sound Card
 
+[![Distro](https://img.shields.io/badge/distro-Arch%20Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org/)
+[![PipeWire vs PulseAudio](https://img.shields.io/badge/PipeWire-replaces-PulseAudio-CB0071?logo=pipewire&logoColor=white)](#why-did-everyone-switch-to-pipewire)
+[![WirePlumber](https://img.shields.io/badge/session%20manager-WirePlumber-orange)](https://pipewire.pages.freedesktop.org/wireplumber/)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
+[![Shell](https://img.shields.io/badge/shell-bash-1f425f?logo=gnubash&logoColor=white)](#)
+
 **Symptom:** No sound, choppy sound, or sound that only works in *some*
 apps on Arch Linux, even though `aplay -l` sees your sound card fine.
 
