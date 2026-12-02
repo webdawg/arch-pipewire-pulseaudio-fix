@@ -60,6 +60,18 @@ No separate package is needed for Bluetooth audio afterward — PipeWire's
 bundled `libspa-bluez5` plugin plus `wireplumber` cover that; there's no
 PipeWire equivalent of `pulseaudio-bluetooth` to install.
 
+If step 1 is refused because another package needs `pulse-native-provider`
+(seen with `rustdesk`), do not force the removal. `pipewire-pulse` provides
+that same dependency and conflicts with `pulseaudio`, so swap them in one
+transaction instead:
+
+```sh
+sudo pacman -S pipewire-pulse   # answer yes when asked to remove pulseaudio
+```
+
+Then continue from step 3. Details and what the follow-up check looked like
+are in [`spec.md`](./spec.md).
+
 ## Controlling volume after the fix
 
 Use `wpctl` (WirePlumber's CLI) rather than `pactl`/`amixer`:
@@ -89,8 +101,8 @@ first "wins" for any given app, which is what produces the inconsistent,
 per-application audio behavior.
 
 The full writeup — including the exact commands used to diagnose this on a
-live system, the dependency-conflict error pacman throws, and the stale
-socket issue you can hit after removal — is in **[`spec.md`](./spec.md)**.
+live system, both pacman dependency failures, and the stale socket issue you
+can hit after removal — is in **[`spec.md`](./spec.md)**.
 
 ## Why did everyone switch to PipeWire?
 

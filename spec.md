@@ -84,6 +84,60 @@ built-in `libspa-bluez5` plugin (bundled with the `pipewire` package) and
 `wireplumber` handle Bluetooth profiles directly; `pulseaudio-bluetooth` is
 not replaced by anything else.
 
+## When removal is blocked by `pulse-native-provider`
+
+A later Arch system had the same two-server conflict, but step 1 failed:
+
+```text
+error: failed to prepare transaction (could not satisfy dependencies)
+:: removing pulseaudio breaks dependency 'pulse-native-provider' required by rustdesk
+```
+
+`pulseaudio-bluetooth` was not installed. `pipewire` 1:1.6.11 and
+`wireplumber` 0.5.19 were. `pipewire-pulse` was missing, so
+`pipewire-pulse.service` did not exist. `pactl info` reported
+`Server Name: pulseaudio` (server 17.0). Both `pulseaudio.service` and
+`pipewire.service` + `wireplumber.service` were active. The hardware was a
+USB Sound Blaster Extigy plus an HDMI card; PulseAudio's default sink was
+the Extigy IEC958 profile, and it was `SUSPENDED`.
+
+`pulseaudio` and `pipewire-pulse` both provide `pulse-native-provider` and
+conflict with each other. `rustdesk` only needs the provider, not
+`pulseaudio` itself. Do not remove `pulseaudio` with `-Rdd` / `--nodeps`.
+Install the shim and let pacman drop the conflicting package in the same
+transaction:
+
+```sh
+sudo pacman -S pipewire-pulse
+# pipewire-pulse and pulseaudio are in conflict. Remove pulseaudio? [y/N] y
+```
+
+Package removal had already stopped the daemon on this system, so the kill
+was a no-op. The rest of the handoff is unchanged:
+
+```sh
+pkill -u "$USER" -x pulseaudio
+systemctl --user daemon-reload
+systemctl --user restart pipewire wireplumber
+systemctl --user start pipewire-pulse.socket
+pactl info | grep "Server Name"
+# => Server Name: PulseAudio (on PipeWire 1.6.11)
+```
+
+Immediately after that restart, `pactl list short sinks` showed only
+`auto_null`. That was WirePlumber still enumerating ALSA cards, not a failed
+migration. A moment later `wpctl status` showed the Extigy as the default
+sink (`SoundBlaster Extigy Analog Stereo`, volume 0.40) and its analog input
+as the default source. HDMI stayed available and unused. WirePlumber chose
+analog stereo; the old PulseAudio default had been the Extigy IEC958 profile.
+
+The XFCE PulseAudio panel plugin did not need to be removed. It speaks the
+Pulse protocol and reconnected to `pipewire-pulse`.
+
+Two log lines appeared at the same time and are not part of this bug:
+`spa.bluez5: BlueZ system service is not available`, and a missing PipeWire
+libcamera SPA plugin (`api.libcamera.enum.manager`).
+
 ## Volume Control After the Fix
 
 Native WirePlumber CLI (preferred over `pactl` on PipeWire):
@@ -108,4 +162,6 @@ Never run standalone `pulseaudio` alongside `pipewire` + `wireplumber` on
 Arch. Pick one stack. If migrating to PipeWire, install `pipewire-pulse` and
 fully remove `pulseaudio` (and `pulseaudio-bluetooth`) in the same
 transaction, then confirm no orphaned PulseAudio process survives the
-package removal.
+package removal. If another package needs `pulse-native-provider`, swap to
+`pipewire-pulse` in one pacman transaction instead of removing `pulseaudio`
+first.
